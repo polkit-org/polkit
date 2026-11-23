@@ -5,6 +5,7 @@ set -o pipefail
 
 EXPECT_SCRIPTS="$PWD/expect"
 TEST_USER="polkit-testuser"
+TEST_GROUP="polkit-testadmins"
 TEST_USER_PASSWORD="hello-world-$SRANDOM" # notsecret
 TEST_ACTIONS="/run/polkit-1/actions/org.freedesktop.PolicyKit1.test.policy"
 TEST_RULES="/run/polkit-1/rules.d/00-test.rules"
@@ -15,7 +16,11 @@ at_exit() {
     set +e
 
     : "Cleanup"
+    [[ -n "${expect_pid:-}" ]] && kill "$expect_pid"
+    [[ -n "${subject_pid:-}" ]] && kill "$subject_pid"
+    [[ -n "${agent_pid:-}" ]] && kill "$agent_pid"
     userdel -rf "$TEST_USER"
+    groupdel -f "$TEST_GROUP"
     rm -rf "$TMP_DIR" "$TEST_RULES" "$TEST_ACTIONS"
     systemctl restart polkit
 }
@@ -216,3 +221,86 @@ EOF
 sudo -u "$TEST_USER" expect "$TMP_DIR/basic-auth-cache.exp" "$TEST_USER_PASSWORD" \
     'echo I am now user $(id -un) with UID $(id -u)' | tee "$TMP_DIR/basic-cache.log"
 [[ "$(grep -c "I am now user root with UID 0" "$TMP_DIR/basic-cache.log")" -eq 4 ]]
+
+: "Admin identity is rechecked when an in-flight authentication completes"
+# A user removed from the admin group while the password prompt is open must
+# not be able to complete the authentication
+#
+# Note: this replaces the test rules and removes the test actions, so any section
+# added after this one has to set up its own
+groupadd "$TEST_GROUP"
+usermod -aG "$TEST_GROUP" "$TEST_USER"
+rm -f "$TEST_ACTIONS"
+cat >"$TEST_RULES" <<EOF
+polkit.addAdminRule(function(action, subject) {
+    return ["unix-group:$TEST_GROUP"];
+});
+EOF
+systemctl restart polkit
+# Sanity check: a member of the admin group can authenticate
+sudo -u "$TEST_USER" expect "$TMP_DIR/basic-auth.exp" "$TEST_USER_PASSWORD" \
+    bash -xec 'echo "I am now user $(id -un) with UID $(id -u)"' | tee "$TMP_DIR/demoted.log"
+grep -q "I am now user root with UID 0" "$TMP_DIR/demoted.log"
+# Remove the user from the admin group while the password prompt is open (stdin
+# is explicitly set to /dev/zero, as bash redirects it to /dev/null for background
+# jobs, see the comment above "exec 0</dev/zero")
+rm -f "$TMP_DIR/demoted.log" "$TMP_DIR/ready" "$TMP_DIR/go"
+journal_cursor="$(journalctl -q -n 0 --show-cursor | sed -n 's/^-- cursor: //p')"
+sudo -u "$TEST_USER" expect "$TMP_DIR/hold-prompt.exp" "$TEST_USER_PASSWORD" "$TMP_DIR/ready" "$TMP_DIR/go" \
+    bash -xec 'echo "I am now user $(id -un) with UID $(id -u)"' </dev/zero >"$TMP_DIR/demoted.log" 2>&1 &
+expect_pid=$!
+timeout 10 bash -c "until [[ -e '$TMP_DIR/ready' ]]; do sleep .1; done"
+gpasswd -d "$TEST_USER" "$TEST_GROUP"
+touch "$TMP_DIR/go"
+wait "$expect_pid" && ec=0 || ec=$?
+expect_pid=
+cat "$TMP_DIR/demoted.log"
+# pkexec returns 127 when the authorization fails
+[[ "$ec" -eq 127 ]]
+grep -q "Not authorized" "$TMP_DIR/demoted.log"
+# The identity is rechecked when the agent reports it, so the agent itself fails
+grep -q "AUTHENTICATION FAILED" "$TMP_DIR/demoted.log"
+(! grep -q "AUTHENTICATION COMPLETE" "$TMP_DIR/demoted.log")
+(! grep -q "I am now user root with UID 0" "$TMP_DIR/demoted.log")
+# Make sure it failed because of the recheck and not for some other reason
+journalctl --sync
+journalctl -q --after-cursor="$journal_cursor" -u polkit.service --no-pager | \
+    grep "Authenticated identity unix-user:$TEST_USER is no longer a valid identity"
+rm -f "$TMP_DIR/demoted.log" "$TMP_DIR/ready" "$TMP_DIR/go"
+
+: "Admin identity is rechecked right before granting"
+# The agent decides when to return from BeginAuthentication. Remove the user from
+# the admin group after polkitd accepted the agent's response but before the agent
+# returns: only the check right before the grant can catch that
+usermod -aG "$TEST_GROUP" "$TEST_USER"
+cp late-agent.py "$TMP_DIR/"
+rm -f "$TMP_DIR/late.log" "$TMP_DIR/agent.log" "$TMP_DIR/pid" "$TMP_DIR/start" "$TMP_DIR/done" "$TMP_DIR/go"
+mkfifo "$TMP_DIR/start"
+chown "$TEST_USER" "$TMP_DIR/start" "$TMP_DIR/late-agent.py"
+journal_cursor="$(journalctl -q -n 0 --show-cursor | sed -n 's/^-- cursor: //p')"
+# pkexec's subject is its parent, so the agent registers for this shell
+sudo -u "$TEST_USER" bash -c "echo \$\$ >'$TMP_DIR/pid'; read -t 20 _ <'$TMP_DIR/start'; pkexec --disable-internal-agent id; echo \"PKEXEC_EC=\$?\"" \
+    </dev/zero >"$TMP_DIR/late.log" 2>&1 &
+subject_pid=$!
+timeout 10 bash -c "until [[ -s '$TMP_DIR/pid' ]]; do sleep .1; done"
+sudo -u "$TEST_USER" python3 "$TMP_DIR/late-agent.py" "$TEST_USER_PASSWORD" "$(<"$TMP_DIR/pid")" "$TMP_DIR/done" "$TMP_DIR/go" \
+    </dev/zero >"$TMP_DIR/agent.log" 2>&1 &
+agent_pid=$!
+timeout 10 bash -c "until grep -q registered '$TMP_DIR/agent.log'; do sleep .1; done"
+echo go >"$TMP_DIR/start"
+timeout 20 bash -c "until [[ -e '$TMP_DIR/done' ]]; do sleep .1; done"
+gpasswd -d "$TEST_USER" "$TEST_GROUP"
+touch "$TMP_DIR/go"
+wait "$subject_pid"
+wait "$agent_pid"
+subject_pid=
+agent_pid=
+cat "$TMP_DIR/agent.log" "$TMP_DIR/late.log"
+# The response was accepted (the user was still an admin then) ...
+grep -q "helper said SUCCESS" "$TMP_DIR/agent.log"
+# ... but the authorization was not granted
+grep -q "PKEXEC_EC=127" "$TMP_DIR/late.log"
+(! grep -q "uid=0(root)" "$TMP_DIR/late.log")
+journalctl --sync
+journalctl -q --after-cursor="$journal_cursor" -u polkit.service --no-pager | \
+    grep "Authenticated identity unix-user:$TEST_USER is no longer a valid identity"
