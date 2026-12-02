@@ -1,0 +1,48 @@
+# Do a password authentication via pkexec, but hold the password prompt open
+# until the caller says so
+#
+# Once the password prompt appears, <ready-file> is created and the script waits
+# for <go-file> to appear before sending the password. This lets the caller
+# change things (e.g. group membership) while the authentication is in flight.
+#
+# Usage: expect hold-prompt.exp <password> <ready-file> <go-file> <list of arguments for pkexec>
+
+set timeout 10
+expect_before timeout { send_error "Timeout!\n"; exit 124 }
+
+if { [llength $argv] < 4 } {
+    send_error "Missing required arguments\n"
+    exit 1
+}
+
+set password [lindex $argv 0]
+set ready_file [lindex $argv 1]
+set go_file [lindex $argv 2]
+
+spawn pkexec {*}[lrange $argv 3 end]
+expect "Password: "
+
+close [open $ready_file w]
+set deadline [expr {[clock seconds] + 30}]
+while { ![file exists $go_file] } {
+    if { [clock seconds] > $deadline } {
+        send_error "Timeout waiting for $go_file\n"
+        exit 124
+    }
+    after 100
+}
+
+send -- "$password\r"
+expect eof
+
+catch wait result
+set signal [lindex $result 5]
+set ec [lindex $result 3]
+
+if { $signal != "" } {
+    send_error "pkexec died with signal $signal\n"
+    exit 128
+}
+
+send_error "pkexec exited with EC $ec\n"
+exit $ec

@@ -89,6 +89,14 @@ static gboolean temporary_authorization_is_valid (PolkitBackendAuthority *author
                                                   const char             *action_id,
                                                   PolkitDetails          *details);
 
+static GList *get_user_identities_for_subject (PolkitBackendInteractiveAuthority *authority,
+                                               PolkitSubject                     *caller,
+                                               PolkitSubject                     *subject,
+                                               PolkitIdentity                    *user_of_subject,
+                                               const gchar                       *action_id,
+                                               PolkitDetails                     *details,
+                                               PolkitImplicitAuthorization        implicit_authorization);
+
 /* ---------------------------------------------------------------------------------------------------- */
 
 struct AuthenticationAgent;
@@ -2130,6 +2138,86 @@ remove_authentication_agent (GHashTable          *hash_table,
       }
 }
 
+/* Checks whether @identity is, right now, one of the identities that may
+ * authenticate for @action_id: group membership and the admin rules are
+ * evaluated again instead of trusting a list expanded earlier.
+ */
+static gboolean
+identity_is_still_valid (PolkitBackendInteractiveAuthority *authority,
+                         PolkitSubject                     *caller,
+                         PolkitSubject                     *subject,
+                         PolkitIdentity                    *user_of_subject,
+                         const gchar                       *action_id,
+                         PolkitDetails                     *details,
+                         PolkitImplicitAuthorization        implicit_authorization,
+                         PolkitIdentity                    *identity)
+{
+  GList *user_identities;
+  gboolean ret = FALSE;
+
+  user_identities = get_user_identities_for_subject (authority,
+                                                     caller,
+                                                     subject,
+                                                     user_of_subject,
+                                                     action_id,
+                                                     details,
+                                                     implicit_authorization);
+
+  for (GList *l = user_identities; l != NULL; l = l->next)
+    {
+      if (polkit_identity_equal (POLKIT_IDENTITY (l->data), identity))
+        {
+          ret = TRUE;
+          break;
+        }
+    }
+
+  g_list_free_full (g_steal_pointer (&user_identities), g_object_unref);
+
+  return ret;
+}
+
+/* The identities a session accepts are expanded when the challenge starts,
+ * but the agent may keep the prompt open for as long as it wants. Group
+ * membership or the admin rules may have changed in the meantime (e.g. the
+ * user was removed from the admin group), so check the authenticated identity
+ * again, both when the agent reports it and before granting anything.
+ */
+static gboolean
+authentication_session_identity_is_still_valid (AuthenticationSession *session,
+                                                PolkitIdentity        *identity)
+{
+  gboolean ret;
+
+  ret = identity_is_still_valid (session->authority,
+                                 session->caller,
+                                 session->subject,
+                                 session->user_of_subject,
+                                 session->action_id,
+                                 session->details,
+                                 session->implicit_authorization,
+                                 identity);
+
+  if (!ret)
+    {
+      g_autofree gchar *identity_str = NULL;
+      g_autofree gchar *subject_str = NULL;
+
+      identity_str = polkit_identity_to_string (identity);
+      subject_str = polkit_subject_to_string (session->subject);
+
+      polkit_backend_authority_log (POLKIT_BACKEND_AUTHORITY (session->authority),
+                                    LOG_LEVEL_NOTICE,
+                                    "Authenticated identity %s is no longer a valid identity "
+                                    "for action %s for %s, denying",
+                                    identity_str,
+                                    session->action_id,
+                                    subject_str);
+    }
+
+  return ret;
+}
+
 static void
 authentication_agent_begin_cb (GDBusProxy   *proxy,
                                GAsyncResult *res,
@@ -2161,6 +2249,12 @@ authentication_agent_begin_cb (GDBusProxy   *proxy,
       g_variant_unref (result);
       gained_authorization = session->is_authenticated;
       g_debug ("Authentication complete, is_authenticated = %d", session->is_authenticated);
+
+      /* The agent decides when to return, so check again right before granting */
+      if (gained_authorization &&
+          (session->authenticated_identity == NULL ||
+           !authentication_session_identity_is_still_valid (session, session->authenticated_identity)))
+        gained_authorization = FALSE;
     }
 
   session->agent->active_sessions = g_list_remove (session->agent->active_sessions, session);
@@ -3168,6 +3262,16 @@ polkit_backend_interactive_authority_authentication_agent_response (PolkitBacken
       goto out;
     }
 
+  /* ... and that it still is one, so the agent reports a failure right away */
+  if (!authentication_session_identity_is_still_valid (session, identity))
+    {
+      g_set_error (error,
+                   POLKIT_ERROR,
+                   POLKIT_ERROR_FAILED,
+                   "The authenticated identity is no longer valid");
+      goto out;
+    }
+
   /* checks out, mark the session as authenticated */
   session->is_authenticated = TRUE;
   session->authenticated_identity = g_object_ref (identity);
@@ -3581,8 +3685,7 @@ temporary_authorization_is_valid (PolkitBackendAuthority *authority,
                                   PolkitDetails          *details)
 {
   g_autofree char *admin_identity_string = NULL;
-  GList *user_identities = NULL;
-  gboolean ret = FALSE;
+  gboolean ret;
 
   if (authorization->administrator_identity == NULL)
     {
@@ -3596,34 +3699,21 @@ temporary_authorization_is_valid (PolkitBackendAuthority *authority,
   admin_identity_string = polkit_identity_to_string (authorization->administrator_identity);
   g_debug ("Temporary authorization admin identity is %s", admin_identity_string);
 
-  user_identities = get_user_identities_for_subject (POLKIT_BACKEND_INTERACTIVE_AUTHORITY (authority),
-                                                     caller,
-                                                     subject,
-                                                     user_of_subject,
-                                                     action_id,
-                                                     details,
-                                                     POLKIT_IMPLICIT_AUTHORIZATION_ADMINISTRATOR_AUTHENTICATION_REQUIRED_RETAINED);
+  ret = identity_is_still_valid (POLKIT_BACKEND_INTERACTIVE_AUTHORITY (authority),
+                                 caller,
+                                 subject,
+                                 user_of_subject,
+                                 action_id,
+                                 details,
+                                 POLKIT_IMPLICIT_AUTHORIZATION_ADMINISTRATOR_AUTHENTICATION_REQUIRED_RETAINED,
+                                 authorization->administrator_identity);
 
-  for (GList *l = user_identities; l != NULL; l = l->next)
+  if (ret)
     {
-      PolkitIdentity *i = POLKIT_IDENTITY (l->data);
-
-      if (polkit_identity_equal (i, authorization->administrator_identity))
-        {
-          g_autofree char *identity_string = NULL;
-
-          identity_string = polkit_identity_to_string (i);
-          g_debug ("Valid temporary authorization for administrator identity %s",
-                   identity_string);
-
-          ret = TRUE;
-          break;
-        }
+      g_debug ("Valid temporary authorization for administrator identity %s",
+               admin_identity_string);
     }
-
-  g_list_free_full (g_steal_pointer (&user_identities), g_object_unref);
-
-  if (!ret)
+  else
     {
       g_autofree char *subject_string = NULL;
 
