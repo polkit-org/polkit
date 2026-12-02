@@ -27,7 +27,7 @@
 #include <sys/vfs.h>
 #endif
 #include <sys/types.h>
-#ifdef HAVE_SOLARIS
+#ifdef HAVE_SUNOS
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <procfs.h>
@@ -1188,7 +1188,7 @@ subject_iface_init (PolkitSubjectIface *subject_iface)
   subject_iface->exists_sync   = polkit_unix_process_exists_sync;
 }
 
-#ifdef HAVE_SOLARIS
+#ifdef HAVE_SUNOS
 static int
 get_pid_psinfo (pid_t pid, struct psinfo *ps)
 {
