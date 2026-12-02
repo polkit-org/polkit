@@ -31,7 +31,7 @@
 #undef PAH_DEBUG
 /* #define PAH_DEBUG */
 
-#ifdef HAVE_SOLARIS
+#ifdef HAVE_SUNOS
 #  define LOG_AUTHPRIV    (10<<3)
 #endif
 
