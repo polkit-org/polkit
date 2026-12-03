@@ -207,6 +207,7 @@ open_session (const gchar *user_to_auth,
   pam_handle_t *pam_h;
   char **envlist;
   struct pam_conv conversation;
+  const char *tty;
 
   ret = FALSE;
 
@@ -223,6 +224,21 @@ open_session (const gchar *user_to_auth,
   if (rc != PAM_SUCCESS)
     {
       g_printerr ("pam_start() failed: %s\n", pam_strerror (pam_h, rc));
+      goto out;
+    }
+
+  /* illumos pam_unix_session refuses to open a session without PAM_TTY;
+   * use the controlling terminal if there is one, "" otherwise.
+   */
+  tty = ttyname (STDIN_FILENO);
+  if (tty == NULL)
+    tty = ttyname (STDOUT_FILENO);
+  if (tty == NULL)
+    tty = ttyname (STDERR_FILENO);
+  rc = pam_set_item (pam_h, PAM_TTY, tty != NULL ? tty : "");
+  if (rc != PAM_SUCCESS)
+    {
+      g_printerr ("pam_set_item(PAM_TTY) failed: %s\n", pam_strerror (pam_h, rc));
       goto out;
     }
 
