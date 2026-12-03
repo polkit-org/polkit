@@ -415,40 +415,24 @@ static gboolean
 is_valid_shell (const gchar *shell)
 {
   gboolean ret;
-  gchar *contents;
-  gchar **shells;
-  GError *error;
-  guint n;
+  const char *s;
 
   ret = FALSE;
 
-  contents = NULL;
-  shells = NULL;
-
-  error = NULL;
-  if (!g_file_get_contents ("/etc/shells",
-                            &contents,
-                            NULL, /* gsize *length */
-                            &error))
+  /* getusershell() reads /etc/shells, or uses the C library's list of
+   * standard shells when the file does not exist (illumos has none).
+   */
+  setusershell ();
+  while ((s = getusershell ()) != NULL)
     {
-      g_printerr ("Error getting contents of /etc/shells: %s\n", error->message);
-      g_error_free (error);
-      goto out;
-    }
-
-  shells = g_strsplit (contents, "\n", 0);
-  for (n = 0; shells != NULL && shells[n] != NULL; n++)
-    {
-      if (shells[n][0] == '/' && g_strcmp0 (shell, shells[n]) == 0)
+      if (s[0] == '/' && g_strcmp0 (shell, s) == 0)
         {
           ret = TRUE;
-          goto out;
+          break;
         }
     }
+  endusershell ();
 
- out:
-  g_free (contents);
-  g_strfreev (shells);
   return ret;
 }
 
