@@ -1196,11 +1196,11 @@ get_pid_psinfo (pid_t pid, struct psinfo *ps)
   int  procfd;
 
   (void) snprintf(pname, sizeof(pname), "/proc/%d/psinfo", pid);
-  if ((procfd = open(pname, O_RDONLY)) == -1)
+  if ((procfd = open(pname, O_RDONLY | O_CLOEXEC)) == -1)
     {
       return -1;
     }
-  if (read(procfd, ps, sizeof(struct psinfo)) < 0)
+  if (read(procfd, ps, sizeof(struct psinfo)) != sizeof(struct psinfo))
     {
       (void) close(procfd);
       return -1;
@@ -1268,7 +1268,8 @@ get_start_time_for_pid (pid_t    pid,
                         GError **error)
 {
   guint64 start_time;
-#if !defined(HAVE_FREEBSD) && !defined(HAVE_NETBSD) && !defined(HAVE_OPENBSD)
+#if !defined(HAVE_FREEBSD) && !defined(HAVE_NETBSD) && !defined(HAVE_OPENBSD) \
+    && !defined(HAVE_SUNOS)
   gchar *filename;
   gchar *contents;
   size_t length;
@@ -1340,6 +1341,24 @@ get_start_time_for_pid (pid_t    pid,
  out:
   g_free (filename);
   g_free (contents);
+#elif defined(HAVE_SUNOS)
+  psinfo_t psinfo;
+
+  start_time = 0;
+
+  if (get_pid_psinfo (pid, &psinfo) != 0)
+    {
+      g_set_error (error,
+                   POLKIT_ERROR,
+                   POLKIT_ERROR_FAILED,
+                   "Error obtaining start time for %d (%s)",
+                   (gint) pid,
+                   g_strerror (errno));
+    }
+  else
+    {
+      start_time = (guint64) psinfo.pr_start.tv_sec;
+    }
 #else
 #ifdef HAVE_NETBSD
   struct kinfo_proc2 p;
@@ -1819,6 +1838,8 @@ polkit_unix_process_get_racy_uid__ (PolkitUnixProcess  *process,
   struct kinfo_proc p;
 #elif defined(HAVE_NETBSD)
   struct kinfo_proc2 p;
+#elif defined(HAVE_SUNOS)
+  psinfo_t psinfo;
 #else
   gchar filename[64];
   guint n;
@@ -1861,6 +1882,20 @@ polkit_unix_process_get_racy_uid__ (PolkitUnixProcess  *process,
   result = p.p_uid;
   start_time = (guint64) p.p_ustart_sec;
 #endif
+#elif defined(HAVE_SUNOS)
+  if (get_pid_psinfo (pid, &psinfo) != 0)
+    {
+      g_set_error (error,
+                   POLKIT_ERROR,
+                   POLKIT_ERROR_FAILED,
+                   "Error reading /proc/%d/psinfo: %s",
+                   pid,
+                   g_strerror (errno));
+      goto out;
+    }
+
+  result = psinfo.pr_uid;
+  start_time = (guint64) psinfo.pr_start.tv_sec;
 #else
 
   /* see 'man proc' for layout of the status file
