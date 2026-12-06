@@ -21,6 +21,7 @@
 
 #include "polkitagenthelperprivate.h"
 
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -115,6 +116,10 @@ main (int argc, char *argv[])
       setenv("LANGUAGE",language,0);
   if(lc_messages)
       setenv("LC_MESSAGES",lc_messages,0);
+
+  /* Without this the restored variables have no effect: PAM modules translate their prompts through gettext,
+   * which stays in the C locale until the program selects one. */
+  setlocale (LC_ALL, "");
 
   /* check that we are setuid root */
   if (geteuid () != 0)
