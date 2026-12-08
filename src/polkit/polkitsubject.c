@@ -302,9 +302,11 @@ polkit_subject_to_gvariant (PolkitSubject *subject, GUnixFDList *fd_list)
   GVariantBuilder builder;
   GVariant *dict;
   gint idx;
+  GError *error;
   const gchar *kind;
 
   kind = "";
+  error = NULL;
 
   g_variant_builder_init (&builder, G_VARIANT_TYPE ("a{sv}"));
   if (POLKIT_IS_UNIX_PROCESS (subject))
@@ -316,10 +318,24 @@ polkit_subject_to_gvariant (PolkitSubject *subject, GUnixFDList *fd_list)
                              g_variant_new_uint64 (polkit_unix_process_get_start_time (POLKIT_UNIX_PROCESS (subject))));
       g_variant_builder_add (&builder, "{sv}", "uid",
                              g_variant_new_int32 (polkit_unix_process_get_uid (POLKIT_UNIX_PROCESS (subject))));
-      if (polkit_unix_process_get_pidfd_is_safe(POLKIT_UNIX_PROCESS (subject)) && fd_list) {
-        idx = g_unix_fd_list_append(fd_list, polkit_unix_process_get_pidfd(POLKIT_UNIX_PROCESS (subject)), NULL);
-        g_variant_builder_add (&builder, "{sv}", "pidfd", g_variant_new_handle (idx));
-      }
+      if (polkit_unix_process_get_pidfd_is_safe (POLKIT_UNIX_PROCESS (subject)) && fd_list != NULL)
+        {
+          idx = g_unix_fd_list_append (fd_list,
+                                       polkit_unix_process_get_pidfd (POLKIT_UNIX_PROCESS (subject)),
+                                       &error);
+          /* A handle without its fd would make the message invalid, so leave the pidfd out if it
+           * can't be attached, e.g. at the fd limit: the process is then identified by its pid
+           * and start time. */
+          if (idx >= 0)
+            {
+              g_variant_builder_add (&builder, "{sv}", "pidfd", g_variant_new_handle (idx));
+            }
+          else
+            {
+              g_warning ("Error attaching a pidfd to the message: %s", error->message);
+              g_clear_error (&error);
+            }
+        }
     }
   else if (POLKIT_IS_UNIX_SESSION (subject))
     {
