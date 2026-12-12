@@ -38,6 +38,14 @@ sudo dnf builddep -y polkit
 or this checkout. Clang and the sanitizer libraries support the additional CI configurations.
 The CI workflow also contains the Alpine dependency setup for elogind builds.
 
+On openSUSE, install the equivalent dependencies with:
+
+```bash
+sudo zypper install -y meson ninja gcc gcc-c++ pkg-config glib2-devel duktape-devel libexpat-devel \
+  pam-devel systemd-devel gobject-introspection-devel gettext-tools dbus-1-devel gtk-doc \
+  libxslt-tools docbook_5 docbook-xsl-stylesheets python3-dbusmock clang libasan8 libubsan1
+```
+
 ## Configure and Compile
 
 For a default build:
