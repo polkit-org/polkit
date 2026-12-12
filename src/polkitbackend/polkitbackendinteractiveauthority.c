@@ -3424,6 +3424,7 @@ subject_equal_for_authz (PolkitSubject *a,
 #ifdef __linux__
       PolkitSubject *parent = NULL;
       gchar *ctty_path = NULL;
+      gint parent_pidfd = -1;
 
       /*
        * If we have two processes, and we can safely track them via PID FDs,
@@ -3457,9 +3458,15 @@ subject_equal_for_authz (PolkitSubject *a,
       if (ppid_fd < 0)
         goto error;
 
-      parent = polkit_unix_process_new_pidfd (ppid_fd, -1, NULL);
+      /* The temporary process object takes ownership of the descriptor, so give it a duplicate. */
+      parent_pidfd = fcntl (ppid_fd, F_DUPFD_CLOEXEC, 3);
+      if (parent_pidfd < 0)
+        goto error;
+
+      parent = polkit_unix_process_new_pidfd (parent_pidfd, -1, NULL);
       if (!parent)
         goto error;
+      parent_pidfd = -1;
 
       /* Ensure all processes are in the same cgroup */
       if (polkit_unix_process_get_cgroupid (POLKIT_UNIX_PROCESS (a)) != polkit_unix_process_get_cgroupid (POLKIT_UNIX_PROCESS (b)) ||
@@ -3525,7 +3532,7 @@ subject_equal_for_authz (PolkitSubject *a,
 
 error:
       g_free (ctty_path);
-      g_object_unref (parent);
+      if (parent != NULL) g_object_unref (parent);
       return FALSE;
 #else /* __linux__ */
       return FALSE;
