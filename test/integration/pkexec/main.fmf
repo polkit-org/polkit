@@ -2,4 +2,6 @@ summary: Tests for polkit's pkexec utility
 test: ./test.sh
 require:
   - expect
+  - python3-dbus
+  - python3-gobject-base
   - sudo
