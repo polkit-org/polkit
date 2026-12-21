@@ -1,14 +1,14 @@
 # Swedish translation for polkit.
-# Copyright © 2015-2023 polkit's COPYRIGHT HOLDER
+# Copyright © 2015-2026 polkit's COPYRIGHT HOLDER
 # This file is distributed under the same license as the polkit package.
-# Anders Jonsson <anders.jonsson@norsjovallen.se>, 2015, 2019, 2022, 2023.
+# Anders Jonsson <anders.jonsson@norsjovallen.se>, 2015, 2019, 2022, 2023, 2026.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: polkit master\n"
-"Report-Msgid-Bugs-To: https://gitlab.freedesktop.org/polkit/polkit/issues\n"
-"POT-Creation-Date: 2023-06-20 15:27+0000\n"
-"PO-Revision-Date: 2023-06-20 21:05+0200\n"
+"Report-Msgid-Bugs-To: https://github.com/polkit-org/polkit/issues\n"
+"POT-Creation-Date: 2026-12-12 19:06+0000\n"
+"PO-Revision-Date: 2026-12-21 22:12+0100\n"
 "Last-Translator: Anders Jonsson <anders.jonsson@norsjovallen.se>\n"
 "Language-Team: Swedish <tp-sv@listor.tp-sv.se>\n"
 "Language: sv\n"
@@ -16,7 +16,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-Generator: Poedit 3.2.2\n"
+"X-Generator: Poedit 3.10\n"
 
 #: actions/org.freedesktop.policykit.policy.in:12
 msgid "Run a program as another user"
@@ -36,31 +36,31 @@ msgid ""
 "(user=$(user), user.gecos=$(user.gecos), user.display=$(user.display), "
 "program=$(program), command_line=$(command_line))"
 msgstr ""
-"Autentisering krävs för att köra polkit-exempelprogrammet Frobnicate "
-"(user=$(user), user.gecos=$(user.gecos), user.display=$(user.display), "
-"program=$(program), command_line=$(command_line))"
+"Autentisering krävs för att köra polkit-exempelprogrammet Frobnicate (user=$"
+"(user), user.gecos=$(user.gecos), user.display=$(user.display), program=$"
+"(program), command_line=$(command_line))"
 
-#: src/programs/pkaction.c:101
+#: src/programs/pkaction.c:97
 msgid "Only output information about ACTION"
 msgstr "Visa endast information om ÅTGÄRD"
 
-#: src/programs/pkaction.c:101
+#: src/programs/pkaction.c:97
 msgid "ACTION"
 msgstr "ÅTGÄRD"
 
-#: src/programs/pkaction.c:105
+#: src/programs/pkaction.c:101
 msgid "Output detailed action information"
 msgstr "Visa detaljerad åtgärdsinformation"
 
-#: src/programs/pkaction.c:109 src/programs/pkttyagent.c:104
+#: src/programs/pkaction.c:105 src/programs/pkttyagent.c:104
 msgid "Show version"
 msgstr "Visa version"
 
-#: src/programs/pkaction.c:132
+#: src/programs/pkaction.c:128
 msgid "[--action-id ACTION]"
 msgstr "[--action-id ÅTGÄRD]"
 
-#: src/programs/pkaction.c:133 src/programs/pkttyagent.c:127
+#: src/programs/pkaction.c:129 src/programs/pkttyagent.c:127
 #, c-format
 msgid ""
 "Report bugs to: %s\n"
@@ -69,13 +69,13 @@ msgstr ""
 "Rapportera fel till: %s\n"
 "Webbplats för %s: <%s>"
 
-#: src/programs/pkaction.c:147 src/programs/pkcheck.c:498
+#: src/programs/pkaction.c:143 src/programs/pkcheck.c:496
 #: src/programs/pkttyagent.c:141
 #, c-format
 msgid "%s: Unexpected argument `%s'\n"
 msgstr "%s: Oväntat argument ”%s”\n"
 
-#: src/programs/pkcheck.c:36
+#: src/programs/pkcheck.c:32
 #, c-format
 msgid ""
 "Usage:\n"
@@ -132,32 +132,37 @@ msgstr ""
 "Rapportera fel till: %s\n"
 "Webbplats för %s: <%s>\n"
 
-#: src/programs/pkcheck.c:398 src/programs/pkcheck.c:431
-#: src/programs/pkcheck.c:443
+#: src/programs/pkcheck.c:396 src/programs/pkcheck.c:429
+#: src/programs/pkcheck.c:441
 #, c-format
 msgid "%s: Argument expected after `%s'\n"
 msgstr "%s: Argument förväntades efter ”%s”\n"
 
-#: src/programs/pkcheck.c:421
+#: src/programs/pkcheck.c:419
 #, c-format
 msgid "%s: Invalid --process value `%s'\n"
 msgstr "%s: Ogiltigt värde ”%s” för --process\n"
 
-#: src/programs/pkcheck.c:458 src/programs/pkcheck.c:467
+#: src/programs/pkcheck.c:456 src/programs/pkcheck.c:465
 #, c-format
 msgid "%s: Two arguments expected after `--detail, -d'\n"
 msgstr "%s: Två argument förväntades efter ”--detail, -d”\n"
 
-#: src/programs/pkcheck.c:528
+#: src/programs/pkcheck.c:526
 #, c-format
 msgid "%s: Subject not specified\n"
 msgstr "%s: Subjekt ej angivet\n"
+
+#: src/programs/pkcheck.c:531
+#, c-format
+msgid "%s: Action ID not specified\n"
+msgstr "%s: Åtgärds-ID ej angivet\n"
 
 #. Translators: message shown when trying to run a program as root. Do not
 #. * translate the $(program) fragment - it will be expanded to the path
 #. * of the program e.g.  /bin/bash.
 #.
-#: src/programs/pkexec.c:821
+#: src/programs/pkexec.c:950
 msgid "Authentication is needed to run `$(cmdline_short)' as the super user"
 msgstr ""
 "Autentisering krävs för att köra ”$(cmdline_short)” som superanvändaren"
@@ -167,12 +172,12 @@ msgstr ""
 #. * be expanded to the path of the program e.g. "/bin/bash" and the latter
 #. * to the user e.g. "John Doe (johndoe)" or "johndoe".
 #.
-#: src/programs/pkexec.c:831
+#: src/programs/pkexec.c:960
 msgid ""
 "Authentication is needed to run `$(cmdline_short)' as user $(user.display)"
 msgstr ""
-"Autentisering krävs för att köra ”$(cmdline_short)” som användaren $(user."
-"display)"
+"Autentisering krävs för att köra ”$(cmdline_short)” som användaren $"
+"(user.display)"
 
 #: src/programs/pkttyagent.c:87
 msgid "Don't replace existing agent if any"
