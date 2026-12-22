@@ -461,7 +461,7 @@ identity_to_human_readable_string (PolkitIdentity *identity)
         {
           g_warning ("Error calling getpwuid_r: %s", strerror (res));
         }
-      else
+      else if (ppw != NULL)
         {
           if (ppw->pw_gecos == NULL || strlen (ppw->pw_gecos) == 0 || strcmp (ppw->pw_gecos, ppw->pw_name) == 0)
             {
