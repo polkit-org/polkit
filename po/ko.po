@@ -1,0 +1,208 @@
+# Korean translation for polkit.
+# Copyright (C) 2026 polkit's COPYRIGHT HOLDER
+# This file is distributed under the same license as the polkit package.
+# YUBIZ <k.sein1016@gmail.com>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: polkit main\n"
+"Report-Msgid-Bugs-To: https://github.com/polkit-org/polkit/issues\n"
+"POT-Creation-Date: 2026-12-23 19:40+0900\n"
+"PO-Revision-Date: 2026-12-23 19:40+0900\n"
+"Last-Translator: YUBIZ <k.sein1016@gmail.com>\n"
+"Language-Team: Korean\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: actions/org.freedesktop.policykit.policy.in:12
+msgid "Run a program as another user"
+msgstr "다른 사용자로 프로그램 실행"
+
+#: actions/org.freedesktop.policykit.policy.in:13
+msgid "Authentication is required to run a program as another user"
+msgstr "다른 사용자로 프로그램을 실행하려면 인증이 필요합니다"
+
+#: src/examples/org.freedesktop.policykit.examples.pkexec.policy.in:10
+msgid "Run the polkit example program Frobnicate"
+msgstr "polkit 예제 프로그램 Frobnicate 실행"
+
+#: src/examples/org.freedesktop.policykit.examples.pkexec.policy.in:11
+msgid ""
+"Authentication is required to run the polkit example program Frobnicate "
+"(user=$(user), user.gecos=$(user.gecos), user.display=$(user.display), "
+"program=$(program), command_line=$(command_line))"
+msgstr ""
+"polkit 예제 프로그램 Frobnicate를 실행하려면 인증이 필요합니다 "
+"(user=$(user), user.gecos=$(user.gecos), user.display=$(user.display), "
+"program=$(program), command_line=$(command_line))"
+
+#: src/programs/pkaction.c:97
+msgid "Only output information about ACTION"
+msgstr "<동작>의 정보만 출력"
+
+#: src/programs/pkaction.c:97
+msgid "ACTION"
+msgstr "<동작>"
+
+#: src/programs/pkaction.c:101
+msgid "Output detailed action information"
+msgstr "동작의 자세한 정보 출력"
+
+#: src/programs/pkaction.c:105 src/programs/pkttyagent.c:104
+msgid "Show version"
+msgstr "버전 표시"
+
+#: src/programs/pkaction.c:128
+msgid "[--action-id ACTION]"
+msgstr "[--action-id <동작>]"
+
+#: src/programs/pkaction.c:129 src/programs/pkttyagent.c:127
+#, c-format
+msgid ""
+"Report bugs to: %s\n"
+"%s home page: <%s>"
+msgstr ""
+"버그 신고: %s\n"
+"%s 홈페이지: <%s>"
+
+#: src/programs/pkaction.c:143 src/programs/pkcheck.c:496
+#: src/programs/pkttyagent.c:141
+#, c-format
+msgid "%s: Unexpected argument `%s'\n"
+msgstr "%s: 예상하지 못한 인자 '%s'\n"
+
+#: src/programs/pkcheck.c:32
+#, c-format
+msgid ""
+"Usage:\n"
+"  pkcheck [OPTION...]\n"
+"\n"
+"Help Options:\n"
+"  -h, --help                         Show help options\n"
+"\n"
+"Application Options:\n"
+"  -a, --action-id=ACTION             Check authorization to perform ACTION\n"
+"  -u, --allow-user-interaction       Interact with the user if necessary\n"
+"  -d, --details=KEY VALUE            Add (KEY, VALUE) to information about "
+"the action\n"
+"  --enable-internal-agent            Use an internal authentication agent if "
+"necessary\n"
+"  --list-temp                        List temporary authorizations for "
+"current session\n"
+"  -p, --process=PID[,START_TIME,UID] Check authorization of specified "
+"process\n"
+"  --revoke-temp                      Revoke all temporary authorizations for "
+"current session\n"
+"  -s, --system-bus-name=BUS_NAME     Check authorization of owner of "
+"BUS_NAME\n"
+"  --version                          Show version\n"
+"\n"
+"Report bugs to: %s\n"
+"%s home page: <%s>\n"
+msgstr ""
+"사용법:\n"
+"  pkcheck [<옵션>...]\n"
+"\n"
+"도움말 옵션:\n"
+"  -h, --help                         도움말 옵션 표시\n"
+"\n"
+"프로그램 옵션:\n"
+"  -a, --action-id=<동작>             <동작>을 수행할 권한이 있는지 확인\n"
+"  -u, --allow-user-interaction       필요하면 사용자와 상호 작용\n"
+"  -d, --details=<키> <값>            동작 정보에 (<키>, <값>) 추가\n"
+"  --enable-internal-agent            필요하면 내부 인증 에이전트 사용\n"
+"  --list-temp                        현재 세션의 임시 권한 목록 표시\n"
+"  -p, --process=PID[,<시작시각>,UID] 지정한 프로세스의 권한 확인\n"
+"  --revoke-temp                      현재 세션의 임시 권한 모두 취소\n"
+"  -s, --system-bus-name=<버스이름>   <버스이름> 소유자의 권한 확인\n"
+"  --version                          버전 표시\n"
+"\n"
+"버그 신고: %s\n"
+"%s 홈페이지: <%s>\n"
+
+#: src/programs/pkcheck.c:396 src/programs/pkcheck.c:429
+#: src/programs/pkcheck.c:441
+#, c-format
+msgid "%s: Argument expected after `%s'\n"
+msgstr "%s: '%s' 다음에 인자가 필요합니다\n"
+
+#: src/programs/pkcheck.c:419
+#, c-format
+msgid "%s: Invalid --process value `%s'\n"
+msgstr "%s: 잘못된 --process 값 '%s'\n"
+
+#: src/programs/pkcheck.c:456 src/programs/pkcheck.c:465
+#, c-format
+msgid "%s: Two arguments expected after `--detail, -d'\n"
+msgstr "%s: '--detail, -d' 다음에 인자 두 개가 필요합니다\n"
+
+#: src/programs/pkcheck.c:526
+#, c-format
+msgid "%s: Subject not specified\n"
+msgstr "%s: 주체를 지정하지 않았습니다\n"
+
+#: src/programs/pkcheck.c:531
+#, c-format
+msgid "%s: Action ID not specified\n"
+msgstr "%s: 동작 ID를 지정하지 않았습니다\n"
+
+#. Translators: message shown when trying to run a program as root. Do not
+#. * translate the $(program) fragment - it will be expanded to the path
+#. * of the program e.g.  /bin/bash.
+#.
+#: src/programs/pkexec.c:950
+msgid "Authentication is needed to run `$(cmdline_short)' as the super user"
+msgstr "관리자 권한으로 '$(cmdline_short)' 명령을 실행하려면 인증이 필요합니다"
+
+#. Translators: message shown when trying to run a program as another user.
+#. * Do not translate the $(program) or $(user) fragments - the former will
+#. * be expanded to the path of the program e.g. "/bin/bash" and the latter
+#. * to the user e.g. "John Doe (johndoe)" or "johndoe".
+#.
+#: src/programs/pkexec.c:960
+msgid ""
+"Authentication is needed to run `$(cmdline_short)' as user $(user.display)"
+msgstr ""
+"$(user.display) 사용자로 '$(cmdline_short)' 명령을 실행하려면 인증이 필요합니"
+"다"
+
+#: src/programs/pkttyagent.c:87
+msgid "Don't replace existing agent if any"
+msgstr "기존 에이전트가 있으면 바꾸지 않음"
+
+#: src/programs/pkttyagent.c:91
+msgid "Close FD when the agent is registered"
+msgstr "에이전트를 등록하면 FD를 닫음"
+
+#: src/programs/pkttyagent.c:91
+msgid "FD"
+msgstr "FD"
+
+#: src/programs/pkttyagent.c:95
+msgid "Register the agent for the specified process"
+msgstr "지정한 프로세스의 에이전트로 등록"
+
+#: src/programs/pkttyagent.c:96
+msgid "PID[,START_TIME]"
+msgstr "PID[,<시작시각>]"
+
+#: src/programs/pkttyagent.c:100
+msgid "Register the agent for the owner of BUS_NAME"
+msgstr "<버스이름> 소유자의 에이전트로 등록"
+
+#: src/programs/pkttyagent.c:100
+msgid "BUS_NAME"
+msgstr "<버스이름>"
+
+#: src/programs/pkttyagent.c:155
+#, c-format
+msgid "%s: Options --process and --system-bus-name are mutually exclusive\n"
+msgstr "%s: --process 옵션과 --system-bus-name 옵션은 함께 쓸 수 없습니다\n"
+
+#: src/programs/pkttyagent.c:179
+#, c-format
+msgid "%s: Invalid process specifier `%s'\n"
+msgstr "%s: 잘못된 프로세스 지정 '%s'\n"
