@@ -21,6 +21,7 @@
 
 #include <signal.h>
 #include <errno.h>
+#include <libintl.h>
 #include <stdlib.h>
 
 #include <glib-unix.h>
@@ -341,6 +342,10 @@ main (int    argc,
 
   /* Disable remote file access from GIO. */
   setenv ("GIO_USE_VFS", "local", 1);
+
+  /* Messages such as pkexec's are translated here, for the agent that shows them. */
+  bindtextdomain (GETTEXT_PACKAGE, PACKAGE_LOCALE_DIR);
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
 
   opt_context = g_option_context_new ("polkit system daemon");
   g_option_context_add_main_entries (opt_context, opt_entries, NULL);

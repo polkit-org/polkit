@@ -77,6 +77,7 @@ set_defines = [
   ['VERSION', pk_version],
   # i18n
   ['GETTEXT_PACKAGE', pk_api_name],
+  ['PACKAGE_LOCALE_DIR', pk_prefix / get_option('localedir')],
 ]
 
 foreach define: set_defines
