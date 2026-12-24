@@ -3205,8 +3205,7 @@ polkit_backend_interactive_authority_system_bus_name_owner_changed (PolkitBacken
       GList *sessions;
       GList *l;
 
-      agent = get_authentication_agent_by_unique_system_bus_name (interactive_authority, name);
-      if (agent != NULL)
+      while ((agent = get_authentication_agent_by_unique_system_bus_name (interactive_authority, name)) != NULL)
         {
           gchar *scope_str;
 
@@ -3233,8 +3232,6 @@ polkit_backend_interactive_authority_system_bus_name_owner_changed (PolkitBacken
           g_free (scope_str);
 
           authentication_agent_cancel_all_sessions (agent);
-          /* this works because we have exactly one agent per session */
-          /* this frees agent... */
           remove_authentication_agent (priv->hash_scope_to_authentication_agent, agent);
 
           g_signal_emit_by_name (authority, "changed");
