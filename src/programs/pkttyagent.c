@@ -55,7 +55,7 @@ static void tty_handler(int signal)
 
   if (tty_flags_saved && tty_flags_changed)
   {
-    tcsetattr (fileno (tty), TCSADRAIN, &ts);
+    tcsetattr (fileno (tty), TCSAFLUSH, &ts);
   }
 
   kill(getpid(), signal);
