@@ -586,6 +586,8 @@ polkit_agent_session_initiate (PolkitAgentSession *session)
   gchar *helper_argv[3];
   struct passwd *passwd;
   int stdin_fd = -1;
+  GSocketClient *socket_client = NULL;
+  GSocketAddress *socket_address = NULL;
 
   g_return_if_fail (POLKIT_AGENT_IS_SESSION (session));
 
@@ -621,10 +623,14 @@ polkit_agent_session_initiate (PolkitAgentSession *session)
   if (g_file_test ("/run/polkit/agent-helper.socket", G_FILE_TEST_EXISTS))
     {
       error = NULL;
-      session->helper_socket = g_socket_client_connect (g_socket_client_new (),
-                                                        G_SOCKET_CONNECTABLE (g_unix_socket_address_new ("/run/polkit/agent-helper.socket")),
+      socket_client = g_socket_client_new ();
+      socket_address = g_unix_socket_address_new ("/run/polkit/agent-helper.socket");
+      session->helper_socket = g_socket_client_connect (socket_client,
+                                                        G_SOCKET_CONNECTABLE (socket_address),
                                                         NULL,
                                                         &error);
+      g_object_unref (socket_client);
+      g_object_unref (socket_address);
       if (session->helper_socket  == NULL)
         {
           g_warning ("Cannot connect to helper via /run/polkit/agent-helper.socket, falling back to spawn suid helper instead: %s\n", error->message);
