@@ -19,6 +19,7 @@ test/
 ├── polkit/                      # unit tests for libpolkit-gobject-1
 │   ├── meson.build
 │   ├── polkitidentitytest.c
+│   ├── polkitsubjecttest.c
 │   ├── polkitunixusertest.c
 │   ├── polkitunixgrouptest.c
 │   └── polkitunixnetgrouptest.c
@@ -75,6 +76,7 @@ Test the client-side `libpolkit-gobject-1` types:
 | Test | What it exercises |
 |------|-------------------|
 | `polkitidentitytest` | `PolkitIdentity` interface: string serialization, equality, hashing |
+| `polkitsubjecttest` | `PolkitSubject` interface: parsing the subject of a D-Bus call |
 | `polkitunixusertest` | `PolkitUnixUser`: creation, UID lookup against fake `/etc/passwd` |
 | `polkitunixgrouptest` | `PolkitUnixGroup`: creation, GID lookup against fake `/etc/group` |
 | `polkitunixnetgrouptest` | `PolkitUnixNetgroup`: netgroup name handling |

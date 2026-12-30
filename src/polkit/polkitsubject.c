@@ -389,7 +389,7 @@ lookup_asv (GVariant            *dict,
                            type_string);
               g_free (type_string);
               g_variant_unref (value);
-              goto out;
+              return NULL;
             }
           ret = value;
           goto out;
@@ -412,6 +412,28 @@ lookup_asv (GVariant            *dict,
     }
 
   return ret;
+}
+
+/* Like lookup_asv() for a key that may be missing, @value is set to %NULL then.
+ *
+ * A value of a wrong type is an error. The subject decides whether an operation
+ * is allowed, so the check must not go on without a detail that the caller has
+ * sent.
+ */
+static gboolean
+lookup_optional_asv (GVariant            *dict,
+                     const gchar         *given_key,
+                     const GVariantType  *given_type,
+                     GVariant           **value,
+                     GError             **error)
+{
+  *value = g_variant_lookup_value (dict, given_key, NULL);
+  if (*value == NULL)
+    return TRUE;
+
+  g_variant_unref (*value);
+  *value = lookup_asv (dict, given_key, given_type, error);
+  return *value != NULL;
 }
 
 PolkitSubject *
@@ -439,16 +461,34 @@ polkit_subject_new_for_gvariant_invocation (GVariant              *variant,
       guint64 start_time;
       gint32 uid;
 
-      v = lookup_asv (details_gvariant, "uid", G_VARIANT_TYPE_INT32, NULL);
+      uid = -1;
+      /* Callers may also use the type of uid_t, which is unsigned */
+      v = g_variant_lookup_value (details_gvariant, "uid", G_VARIANT_TYPE_UINT32);
       if (v != NULL)
         {
-          uid = g_variant_get_int32 (v);
+          uid = (gint32) g_variant_get_uint32 (v);
           g_variant_unref (v);
         }
       else
         {
-          uid = -1;
+          if (!lookup_optional_asv (details_gvariant, "uid", G_VARIANT_TYPE_INT32, &v, error))
+            {
+              g_prefix_error (error, "Error parsing unix-process subject: ");
+              goto out;
+            }
+          if (v != NULL)
+            {
+              uid = g_variant_get_int32 (v);
+              g_variant_unref (v);
+            }
         }
+
+      if (!lookup_optional_asv (details_gvariant, "pidfd", G_VARIANT_TYPE_HANDLE, &v, error))
+        {
+          g_prefix_error (error, "Error parsing unix-process subject: ");
+          goto out;
+        }
+      g_clear_pointer (&v, g_variant_unref);
 
       if (invocation) {
         fd_list = g_dbus_message_get_unix_fd_list (g_dbus_method_invocation_get_message (invocation));
