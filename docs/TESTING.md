@@ -18,6 +18,7 @@ test/
 ├── polkittesthelper.c/h         # shared C helper (log redirection, test data path lookup)
 ├── polkit/                      # unit tests for libpolkit-gobject-1
 │   ├── meson.build
+│   ├── polkitauthoritytest.c
 │   ├── polkitidentitytest.c
 │   ├── polkitunixusertest.c
 │   ├── polkitunixgrouptest.c
@@ -74,6 +75,7 @@ Test the client-side `libpolkit-gobject-1` types:
 
 | Test | What it exercises |
 |------|-------------------|
+| `polkitauthoritytest` | `PolkitAuthority` and `PolkitPermission`: signals while another thread drops the last reference |
 | `polkitidentitytest` | `PolkitIdentity` interface: string serialization, equality, hashing |
 | `polkitunixusertest` | `PolkitUnixUser`: creation, UID lookup against fake `/etc/passwd` |
 | `polkitunixgrouptest` | `PolkitUnixGroup`: creation, GID lookup against fake `/etc/group` |

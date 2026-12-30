@@ -64,6 +64,9 @@ struct _PolkitPermission
 
   /* non-NULL exactly when authorized with a temporary authorization */
   gchar *tmp_authz_id;
+
+  gulong changed_id;
+  gulong sessions_changed_id;
 };
 
 enum
@@ -149,12 +152,8 @@ polkit_permission_finalize (GObject *object)
 
   if (permission->authority != NULL)
     {
-      g_signal_handlers_disconnect_by_func (permission->authority,
-                                            on_authority_changed,
-                                            permission);
-      g_signal_handlers_disconnect_by_func (permission->authority,
-                                            on_sessions_changed,
-                                            permission);
+      g_signal_handler_disconnect (permission->authority, permission->changed_id);
+      g_signal_handler_disconnect (permission->authority, permission->sessions_changed_id);
       g_object_unref (permission->authority);
     }
 
@@ -413,6 +412,29 @@ polkit_permission_get_subject   (PolkitPermission    *permission)
 
 /* ---------------------------------------------------------------------------------------------------- */
 
+/* The last reference to the permission can be dropped in another thread while the authority emits
+ * a signal. So the signal handlers get a weak reference, and hold a strong one while they use the
+ * permission.
+ */
+static GWeakRef *
+weak_ref_new (PolkitPermission *permission)
+{
+  GWeakRef *weak_ref = g_new0 (GWeakRef, 1);
+
+  g_weak_ref_init (weak_ref, permission);
+  return weak_ref;
+}
+
+static void
+weak_ref_free (gpointer  data,
+               GClosure *closure)
+{
+  GWeakRef *weak_ref = data;
+
+  g_weak_ref_clear (weak_ref);
+  g_free (weak_ref);
+}
+
 static gboolean
 polkit_permission_initable_init (GInitable     *initable,
                                  GCancellable  *cancellable,
@@ -428,15 +450,19 @@ polkit_permission_initable_init (GInitable     *initable,
   if (permission->authority == NULL)
     goto out;
 
-  g_signal_connect (permission->authority,
-                    "changed",
-                    G_CALLBACK (on_authority_changed),
-                    permission);
+  permission->changed_id = g_signal_connect_data (permission->authority,
+                                                  "changed",
+                                                  G_CALLBACK (on_authority_changed),
+                                                  weak_ref_new (permission),
+                                                  weak_ref_free,
+                                                  0);
 
-  g_signal_connect (permission->authority,
-                    "sessions-changed",
-                    G_CALLBACK (on_sessions_changed),
-                    permission);
+  permission->sessions_changed_id = g_signal_connect_data (permission->authority,
+                                                           "sessions-changed",
+                                                           G_CALLBACK (on_sessions_changed),
+                                                           weak_ref_new (permission),
+                                                           weak_ref_free,
+                                                           0);
 
   result = polkit_authority_check_authorization_sync (permission->authority,
                                                       permission->subject,
@@ -526,7 +552,10 @@ static void
 on_authority_changed (PolkitAuthority *authority,
                       gpointer         user_data)
 {
-  PolkitPermission *permission = POLKIT_PERMISSION (user_data);
+  PolkitPermission *permission = g_weak_ref_get (user_data);
+
+  if (permission == NULL)
+    return;
 
   polkit_authority_check_authorization (permission->authority,
                                         permission->subject,
@@ -535,7 +564,7 @@ on_authority_changed (PolkitAuthority *authority,
                                         POLKIT_CHECK_AUTHORIZATION_FLAGS_NONE,
                                         NULL /* cancellable */,
                                         changed_check_cb,
-                                        g_object_ref (permission));
+                                        permission); /* changed_check_cb drops the reference */
 }
 
 
@@ -546,7 +575,10 @@ static void on_sessions_changed (PolkitAuthority *authority,
   char *new_session_state = NULL;
   char *last_state = NULL;
 
-  PolkitPermission *permission = POLKIT_PERMISSION (user_data);
+  PolkitPermission *permission = g_weak_ref_get (user_data);
+
+  if (permission == NULL)
+    return;
 
   new_session_state = get_session_state();
 
@@ -568,6 +600,7 @@ static void on_sessions_changed (PolkitAuthority *authority,
     }
 
   g_free (new_session_state);
+  g_object_unref (permission);
 #else
   on_authority_changed(authority, user_data);  /* TODO: resolve the "too many session signals" issue for non-systemd systems later */
 #endif
