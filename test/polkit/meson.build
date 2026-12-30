@@ -25,3 +25,16 @@ foreach test_unit: test_units
     timeout: 30,
   )
 endforeach
+
+exe = executable(
+  'polkitauthoritytest',
+  'polkitauthoritytest.c',
+  dependencies: libpolkit_gobject_dep,
+)
+
+test(
+  'polkitauthoritytest',
+  test_wrapper,
+  args: ['--data-dir', test_data_dir, '--mock-dbus', exe.full_path()],
+  timeout: 60,
+)

@@ -75,7 +75,8 @@ struct _PolkitAuthorityClass
 };
 
 G_LOCK_DEFINE_STATIC (the_lock);
-static PolkitAuthority *the_authority = NULL;
+/* Weak, so that nobody can get an authority that another thread is about to finalize */
+static GWeakRef the_authority;
 
 enum
 {
@@ -102,6 +103,29 @@ G_DEFINE_TYPE_WITH_CODE (PolkitAuthority, polkit_authority, G_TYPE_OBJECT,
                          G_IMPLEMENT_INTERFACE (G_TYPE_INITABLE, initable_iface_init)
                          G_IMPLEMENT_INTERFACE (G_TYPE_ASYNC_INITABLE, async_initable_iface_init))
 
+/* The proxy can outlive the authority, and the last reference to the authority can be dropped in
+ * another thread than the one that handles the signals of the proxy. So the signal handlers get a
+ * weak reference, and hold a strong one while they use the authority.
+ */
+static GWeakRef *
+weak_ref_new (PolkitAuthority *authority)
+{
+  GWeakRef *weak_ref = g_new0 (GWeakRef, 1);
+
+  g_weak_ref_init (weak_ref, authority);
+  return weak_ref;
+}
+
+static void
+weak_ref_free (gpointer  data,
+               GClosure *closure)
+{
+  GWeakRef *weak_ref = data;
+
+  g_weak_ref_clear (weak_ref);
+  g_free (weak_ref);
+}
+
 static void
 on_proxy_signal (GDBusProxy   *proxy,
                  const gchar  *sender_name,
@@ -109,8 +133,11 @@ on_proxy_signal (GDBusProxy   *proxy,
                  GVariant     *parameters,
                  gpointer      user_data)
 {
-  PolkitAuthority *authority = POLKIT_AUTHORITY (user_data);
+  PolkitAuthority *authority = g_weak_ref_get (user_data);
   guint16 msg_mask;
+
+  if (authority == NULL)
+    return;
 
   if (g_strcmp0 (signal_name, "Changed") == 0)
     {
@@ -128,6 +155,8 @@ on_proxy_signal (GDBusProxy   *proxy,
         g_signal_emit_by_name (authority, "changed");
       }
     }
+
+  g_object_unref (authority);
 }
 
 static void
@@ -135,27 +164,18 @@ on_notify_g_name_owner (GObject    *object,
                         GParamSpec *ppsec,
                         gpointer    user_data)
 {
-  PolkitAuthority *authority = POLKIT_AUTHORITY (user_data);
+  PolkitAuthority *authority = g_weak_ref_get (user_data);
+
+  if (authority == NULL)
+    return;
+
   g_object_notify (G_OBJECT (authority), "owner");
+  g_object_unref (authority);
 }
 
 static void
 polkit_authority_init (PolkitAuthority *authority)
 {
-}
-
-static void
-polkit_authority_dispose (GObject *object)
-{
-  PolkitAuthority *authority = POLKIT_AUTHORITY (object);
-
-  G_LOCK (the_lock);
-  if (authority == the_authority)
-    the_authority = NULL;
-  G_UNLOCK (the_lock);
-
-  if (G_OBJECT_CLASS (polkit_authority_parent_class)->dispose != NULL)
-    G_OBJECT_CLASS (polkit_authority_parent_class)->dispose (object);
 }
 
 static void
@@ -212,7 +232,6 @@ polkit_authority_class_init (PolkitAuthorityClass *klass)
 {
   GObjectClass *gobject_class = G_OBJECT_CLASS (klass);
 
-  gobject_class->dispose      = polkit_authority_dispose;
   gobject_class->finalize     = polkit_authority_finalize;
   gobject_class->get_property = polkit_authority_get_property;
 
@@ -353,14 +372,18 @@ polkit_authority_initable_init (GInitable     *initable,
       g_prefix_error (&authority->initialization_error, "Error initializing authority: ");
       goto out;
     }
-  g_signal_connect (authority->proxy,
-                    "g-signal",
-                    G_CALLBACK (on_proxy_signal),
-                    authority);
-  g_signal_connect (authority->proxy,
-                    "notify::g-name-owner",
-                    G_CALLBACK (on_notify_g_name_owner),
-                    authority);
+  g_signal_connect_data (authority->proxy,
+                         "g-signal",
+                         G_CALLBACK (on_proxy_signal),
+                         weak_ref_new (authority),
+                         weak_ref_free,
+                         0);
+  g_signal_connect_data (authority->proxy,
+                         "notify::g-name-owner",
+                         G_CALLBACK (on_notify_g_name_owner),
+                         weak_ref_new (authority),
+                         weak_ref_free,
+                         0);
 
   ret = TRUE;
 
@@ -430,20 +453,20 @@ get_uninitialized_authority (GCancellable *cancellable,
                              GError       **error)
 {
   static volatile GQuark error_quark = 0;
+  PolkitAuthority *authority;
 
   G_LOCK (the_lock);
   if (error_quark == 0)
     error_quark = POLKIT_ERROR;
 
-  if (the_authority != NULL)
+  authority = g_weak_ref_get (&the_authority);
+  if (authority == NULL)
     {
-      g_object_ref (the_authority);
-      goto out;
+      authority = POLKIT_AUTHORITY (g_object_new (POLKIT_TYPE_AUTHORITY, NULL));
+      g_weak_ref_set (&the_authority, authority);
     }
-  the_authority = POLKIT_AUTHORITY (g_object_new (POLKIT_TYPE_AUTHORITY, NULL));
- out:
   G_UNLOCK (the_lock);
-  return the_authority;
+  return authority;
 }
 
 static void
