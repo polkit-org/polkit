@@ -169,6 +169,7 @@ struct _PolkitUnixProcess
   gint ppidfd;
   guint ctty;
   gboolean pidfd_is_safe;
+  gboolean constructed;
   GArray *gids;
 };
 
@@ -442,6 +443,8 @@ polkit_unix_process_constructed (GObject *object)
           g_error_free (error);
         }
     }
+
+  process->constructed = TRUE;
 
   if (G_OBJECT_CLASS (polkit_unix_process_parent_class)->constructed != NULL)
     G_OBJECT_CLASS (polkit_unix_process_parent_class)->constructed (object);
@@ -845,22 +848,23 @@ polkit_unix_process_set_pid (PolkitUnixProcess *process,
       process->pidfd = -1;
       process->pidfd_is_safe = FALSE;
     }
-  if (pid > 0)
+  if (process->ppidfd >= 0)
     {
-      gint pidfd = (int) syscall (SYS_pidfd_open, process->pid, 0);
+      close (process->ppidfd);
+      process->ppidfd = -1;
+    }
+  /* The pidfd property is set after the pid property when the object is created,
+   * so leave it to polkit_unix_process_constructed() to open the pidfd then. */
+  if (pid > 0 && process->constructed)
+    {
+      gint pidfd = (int) syscall (SYS_pidfd_open, pid, 0);
       if (pidfd >= 0)
         {
           GError *error;
           error = NULL;
 
-          process->pidfd_is_safe = FALSE;
           process->pidfd = pidfd;
           process->pid = 0;
-          if (process->ppidfd >= 0)
-            {
-              close (process->ppidfd);
-              process->ppidfd = -1;
-            }
           process->ppidfd = get_ppidfd_for_pidfd (process->pidfd, &error);
           if (error != NULL)
             {

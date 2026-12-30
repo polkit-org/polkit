@@ -3,6 +3,7 @@ test_units = [
   'polkitunixgrouptest',
   'polkitunixnetgrouptest',
   'polkitidentitytest',
+  'polkitunixprocesstest',
 ]
 
 c_flags = [

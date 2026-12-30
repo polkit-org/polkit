@@ -21,7 +21,8 @@ test/
 │   ├── polkitidentitytest.c
 │   ├── polkitunixusertest.c
 │   ├── polkitunixgrouptest.c
-│   └── polkitunixnetgrouptest.c
+│   ├── polkitunixnetgrouptest.c
+│   └── polkitunixprocesstest.c
 ├── polkitbackend/               # unit tests for the authority backend
 │   ├── meson.build
 │   └── test-polkitbackendjsauthority.c
@@ -78,6 +79,7 @@ Test the client-side `libpolkit-gobject-1` types:
 | `polkitunixusertest` | `PolkitUnixUser`: creation, UID lookup against fake `/etc/passwd` |
 | `polkitunixgrouptest` | `PolkitUnixGroup`: creation, GID lookup against fake `/etc/group` |
 | `polkitunixnetgrouptest` | `PolkitUnixNetgroup`: netgroup name handling |
+| `polkitunixprocesstest` | `PolkitUnixProcess`: changing the pid |
 
 These tests do **not** require D-Bus — they only need the namespace/mount isolation for `/etc` overrides.
 
